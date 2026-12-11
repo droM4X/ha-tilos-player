@@ -594,6 +594,13 @@ def restore_saved_episodes(
 
     _LOGGER.info("Restored %d saved episodes", len(runtime.saved_episodes))
 
+    # The selects cache their `options` in their HA state. On a restart the
+    # sensor restores these episodes while the selects have already published
+    # their initial (empty) list, so tell them to write it again — otherwise
+    # "Mentett epizódok" stays out of the show dropdown until some unrelated
+    # selection triggers the next state write.
+    _notify_saved_episodes_changed(runtime)
+
 
 async def async_prepare_saved_episode(
     hass: HomeAssistant,
