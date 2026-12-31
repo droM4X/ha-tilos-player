@@ -94,6 +94,8 @@ _install_ha_stubs()
 
 from custom_components.tilos_player import (  # noqa: E402
     TilosRuntimeData,
+    episode_from_payload,
+    mp3_url_from_m3u,
     restore_saved_episodes,
     saved_episode_key,
 )
@@ -168,4 +170,24 @@ def test_restored_saved_episodes_make_the_show_option_available():
     )
     assert saved_episode_key(next(iter(runtime.saved_episodes.values()))) == (
         "tilos-20260717-100000-120000"
+    )
+
+
+def test_mp3_url_keeps_archive_mp3_path():
+    assert mp3_url_from_m3u(
+        "https://archive.tilos.hu/mp3/tilos-20261230-100418-120000.m3u"
+    ) == "https://archive.tilos.hu/mp3/tilos-20261230-100418-120000.mp3"
+
+
+def test_saved_episode_migrates_legacy_cache_url():
+    payload = _payload("tilos-20260717-100000-120000")
+    payload["url"] = (
+        "https://archive.tilos.hu/cache/tilos-20260717-100000-120000.mp3"
+    )
+
+    episode = episode_from_payload(payload)
+
+    assert episode is not None
+    assert episode.url == (
+        "https://archive.tilos.hu/mp3/tilos-20260717-100000-120000.mp3"
     )

@@ -285,9 +285,27 @@ async def fetch_episodes(
     return episodes
 
 
+def normalize_archive_url(url: str) -> str:
+    """Rewrite legacy archive.tilos.hu/cache/ URLs to the current /mp3/ path."""
+    parsed = urlparse(url)
+    if (
+        parsed.netloc == "archive.tilos.hu"
+        and parsed.path.startswith("/cache/")
+    ):
+        parsed = parsed._replace(
+            path="/mp3/" + parsed.path[len("/cache/") :]
+        )
+        return parsed.geturl()
+    return url
+
+
 def mp3_url_from_m3u(m3u_url: str) -> str:
-    """Apply the Tilos archive URL rule: /mp3/ -> /cache/ and .m3u -> .mp3."""
-    url = m3u_url.replace("/mp3/", "/cache/", 1)
+    """Turn the API's .m3u link into the direct .mp3 URL.
+
+    The archive serves the files under /mp3/ (the old /cache/ path now
+    returns 404), so only the .m3u extension is swapped for .mp3.
+    """
+    url = normalize_archive_url(m3u_url)
     if url.endswith(".m3u"):
         url = url[: -len(".m3u")] + ".mp3"
     return url
@@ -487,6 +505,9 @@ def episode_from_payload(data: Any) -> Episode | None:
     url = data.get("url")
     if not isinstance(url, str) or not url:
         return None
+    # Saved episodes persisted before the archive moved to /mp3/ still
+    # carry /cache/ URLs, which now return 404 — migrate them on load.
+    url = normalize_archive_url(url)
 
     def as_str(name: str) -> str:
         value = data.get(name)
